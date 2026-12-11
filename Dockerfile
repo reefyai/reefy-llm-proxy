@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -6,8 +6,19 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /opt/reefy-llm-proxy
 
+# The pinned base predates the Trixie OpenSSL security update.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY requirements.txt ./
-RUN pip install -r requirements.txt
+RUN python -m pip install --upgrade pip==26.3.1 \
+    && python -m pip install -r requirements.txt \
+    && python -m pip check \
+    && python -m pip uninstall --yes pip
+
+COPY tests/verify_container_runtime.py /tmp/verify_container_runtime.py
+RUN python /tmp/verify_container_runtime.py && rm /tmp/verify_container_runtime.py
 
 COPY src/reefy_llm_proxy/ ./reefy_llm_proxy/
 
